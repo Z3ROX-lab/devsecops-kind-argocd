@@ -61,7 +61,27 @@ Ce projet fournit un environnement de développement Kubernetes local avec :
 
 ## 🚀 Démarrage rapide
 
-### Option 1 : Utiliser Make (Recommandé)
+### 🪟 Windows 11 / PowerShell
+
+**Guide complet** : [WINDOWS_README.md](WINDOWS_README.md) | [docs/WINDOWS_GUIDE.md](docs/WINDOWS_GUIDE.md)
+
+```powershell
+# 1. PowerShell en Administrateur
+.\scripts\install-windows.ps1
+
+# 2. Démarrer Docker Desktop
+
+# 3. Créer l'environnement
+.\scripts\setup-windows.ps1
+
+# 4. Accéder à ArgoCD (nouveau terminal)
+kubectl port-forward svc/argocd-server -n argocd 8080:443
+# https://localhost:8080
+```
+
+### 🐧 Linux / macOS
+
+#### Option 1 : Utiliser Make (Recommandé)
 
 ```bash
 # Vérifier les outils installés
@@ -78,7 +98,7 @@ make port-forward-argocd
 # Puis ouvrir https://localhost:8080
 ```
 
-### Option 2 : Scripts manuels
+#### Option 2 : Scripts manuels
 
 ```bash
 # 1. Créer le cluster KIND

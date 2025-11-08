@@ -1,0 +1,15 @@
+# Snyk (https://snyk.io) policy file
+version: v1.25.0
+
+# Ignore rules for known false positives or accepted risks
+ignore: {}
+
+# Patch rules - automatically applied by Snyk
+patch: {}
+
+# Language settings
+language-settings:
+  kubernetes:
+    # Customize Kubernetes scanning
+    ignoredFiles:
+      - '**/kustomization.yaml'  # Kustomize files don't need scanning

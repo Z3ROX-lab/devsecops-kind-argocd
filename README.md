@@ -1,7 +1,7 @@
 # DevSecOps KIND ArgoCD
 
-[![Security Scanning](https://github.com/your-username/devsecops-kind-argocd/actions/workflows/security-scan.yaml/badge.svg)](https://github.com/your-username/devsecops-kind-argocd/actions/workflows/security-scan.yaml)
-[![CI Pipeline](https://github.com/your-username/devsecops-kind-argocd/actions/workflows/ci.yaml/badge.svg)](https://github.com/your-username/devsecops-kind-argocd/actions/workflows/ci.yaml)
+[![Security Scanning](https://github.com/Z3ROX-lab/devsecops-kind-argocd/actions/workflows/security-scan.yaml/badge.svg)](https://github.com/Z3ROX-lab/devsecops-kind-argocd/actions/workflows/security-scan.yaml)
+[![CI Pipeline](https://github.com/Z3ROX-lab/devsecops-kind-argocd/actions/workflows/ci.yaml/badge.svg)](https://github.com/Z3ROX-lab/devsecops-kind-argocd/actions/workflows/ci.yaml)
 
 Une plateforme DevSecOps complète utilisant Kubernetes (KIND) et ArgoCD avec intégration de sécurité dès la conception.
 
@@ -56,6 +56,8 @@ Ce projet fournit un environnement de développement Kubernetes local avec :
 - [kubectl](https://kubernetes.io/docs/tasks/tools/) (1.28+)
 - [Helm](https://helm.sh/docs/intro/install/) (3.12+)
 - Make (optionnel mais recommandé)
+
+**Guide d'installation détaillé** : [docs/INSTALLATION.md](docs/INSTALLATION.md)
 
 ## 🚀 Démarrage rapide
 
@@ -147,25 +149,33 @@ Le projet inclut deux workflows GitHub Actions :
 ```
 devsecops-kind-argocd/
 ├── .github/
-│   └── workflows/           # GitHub Actions CI/CD
-│       ├── ci.yaml         # Pipeline d'intégration
-│       └── security-scan.yaml # Scans de sécurité
-├── docs/                    # Documentation
+│   └── workflows/                 # GitHub Actions CI/CD
+│       ├── ci.yaml               # Pipeline d'intégration
+│       └── security-scan.yaml    # Scans de sécurité
+├── docs/                          # Documentation
+│   ├── GETTING_STARTED.md        # Guide de démarrage
+│   ├── SECURITY.md               # Guide de sécurité
+│   ├── INSTALLATION.md           # Installation des outils
+│   └── SNYK_SETUP.md             # Configuration Snyk
 ├── k8s/
-│   ├── argocd/             # Configuration ArgoCD
+│   ├── argocd/                   # Configuration ArgoCD
 │   │   └── app-of-apps.yaml
-│   ├── apps/               # Définitions d'applications ArgoCD
-│   │   └── demo-app.yaml
-│   └── demo-app/           # Application de démonstration
-│       ├── deployment.yaml
-│       ├── service.yaml
-│       └── kustomization.yaml
+│   ├── apps/                     # Définitions d'applications ArgoCD
+│   │   ├── demo-app.yaml
+│   │   ├── nodejs-app.yaml
+│   │   ├── postgres-app.yaml
+│   │   └── monitoring.yaml
+│   ├── demo-app/                 # Application Nginx
+│   ├── nodejs-app/               # Application Node.js
+│   ├── postgres-app/             # Base de données PostgreSQL
+│   └── monitoring/               # Stack Prometheus
 ├── scripts/
 │   ├── setup-kind-cluster.sh      # Création cluster
 │   ├── install-argocd.sh          # Installation ArgoCD
 │   ├── install-security-tools.sh  # Outils de sécurité
 │   └── cleanup.sh                 # Nettoyage
-├── Makefile                 # Commandes simplifiées
+├── .snyk                          # Configuration Snyk
+├── Makefile                       # Commandes simplifiées
 └── README.md
 ```
 
@@ -239,7 +249,7 @@ Modifiez `k8s/argocd/app-of-apps.yaml` pour pointer vers votre repository :
 ```yaml
 spec:
   source:
-    repoURL: https://github.com/your-username/devsecops-kind-argocd.git
+    repoURL: https://github.com/Z3ROX-lab/devsecops-kind-argocd.git
 ```
 
 ## 🧪 Tests
@@ -322,6 +332,28 @@ Ce projet implémente plusieurs bonnes pratiques DevSecOps :
 - ✅ **Runtime Security** : Monitoring avec Falco
 - ✅ **Policy Enforcement** : Validation avec OPA Gatekeeper
 - ✅ **Secret Management** : Détection de secrets exposés
+
+## 📖 Documentation
+
+- [Guide de démarrage](docs/GETTING_STARTED.md) - Tutoriel pas à pas
+- [Guide de sécurité](docs/SECURITY.md) - Bonnes pratiques et outils
+- [Installation](docs/INSTALLATION.md) - Installation des prérequis
+- [Configuration Snyk](docs/SNYK_SETUP.md) - Setup des scans Snyk
+
+## 🎨 Applications incluses
+
+Le projet inclut 4 applications d'exemple prêtes à déployer :
+
+1. **demo-app** - Application Nginx sécurisée
+2. **nodejs-app** - API Node.js avec healthchecks
+3. **postgres-app** - Base de données PostgreSQL avec StatefulSet
+4. **monitoring** - Stack Prometheus pour le monitoring
+
+Toutes sont configurées avec :
+- SecurityContext restrictif
+- Resource limits
+- Health probes
+- GitOps via ArgoCD
 
 ## 📚 Ressources
 

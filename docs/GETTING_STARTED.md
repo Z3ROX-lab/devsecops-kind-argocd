@@ -81,7 +81,7 @@ choco install kubernetes-helm
 ### Étape 1 : Cloner le projet
 
 ```bash
-git clone https://github.com/your-username/devsecops-kind-argocd.git
+git clone https://github.com/Z3ROX-lab/devsecops-kind-argocd.git
 cd devsecops-kind-argocd
 ```
 
@@ -238,7 +238,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/your-username/devsecops-kind-argocd.git
+    repoURL: https://github.com/Z3ROX-lab/devsecops-kind-argocd.git
     targetRevision: HEAD
     path: k8s/my-app
   destination:
@@ -319,4 +319,4 @@ Vérifiez que le repository URL est correct dans `k8s/argocd/app-of-apps.yaml`
 
 ---
 
-**Besoin d'aide ?** Ouvrez une [issue](https://github.com/your-username/devsecops-kind-argocd/issues) sur GitHub !
+**Besoin d'aide ?** Ouvrez une [issue](https://github.com/Z3ROX-lab/devsecops-kind-argocd/issues) sur GitHub !

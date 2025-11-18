@@ -1,0 +1,16 @@
+# Persistent Volume Claim for Database Backups
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: database-backup
+  namespace: demo
+  labels:
+    app: database
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+  # storageClassName: standard (uncomment and specify if needed)

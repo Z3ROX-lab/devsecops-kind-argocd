@@ -1,0 +1,30 @@
+# Backend ConfigMap
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: demo
+  labels:
+    app: backend
+data:
+  # Database configuration
+  database.name: "demodb"
+  database.pool.min: "2"
+  database.pool.max: "10"
+
+  # API configuration
+  api.version: "v1"
+  api.timeout: "30"
+  api.cors.enabled: "true"
+  api.cors.origins: "http://demo.local,http://localhost:3000"
+
+  # Feature flags
+  features.auth: "true"
+  features.logging: "true"
+  features.metrics: "true"
+  features.tracing: "true"
+
+  # Cache configuration
+  cache.ttl: "300"
+  cache.maxSize: "1000"

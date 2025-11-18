@@ -1,0 +1,16 @@
+# ConfigMap patch for Development environment
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+data:
+  # Development specific settings
+  url: https://argocd-dev.local
+
+  # Enable auto-sync for dev
+  application.instanceLabelKey: argocd.argoproj.io/instance
+
+  # Shorter timeout for faster feedback in dev
+  timeout.reconciliation: 60s

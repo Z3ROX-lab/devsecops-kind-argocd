@@ -1,0 +1,95 @@
+# IDE and Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+.tmp/
+tmp/
+
+# Kubernetes
+*.kubeconfig
+kubeconfig
+.kube/
+
+# Secrets (DO NOT commit secrets!)
+*.key
+*.pem
+*.crt
+secrets/
+*.secret
+
+# Helm
+charts/*.tgz
+.helm/
+
+# Terraform
+*.tfstate
+*.tfstate.backup
+.terraform/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Build artifacts
+dist/
+build/
+target/
+*.tar.gz
+*.zip
+
+# Node
+node_modules/
+npm-debug.log
+yarn-error.log
+package-lock.json
+yarn.lock
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+venv/
+env/
+
+# Go
+vendor/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test coverage
+coverage/
+*.coverage
+.nyc_output/
+
+# Cache
+.cache/
+*.cache
+
+# OS
+Thumbs.db
+desktop.ini
+
+# Backup files
+*.bak
+*.backup
+
+# ArgoCD
+argocd-*.yaml
+
+# Local development
+.local/
+local/

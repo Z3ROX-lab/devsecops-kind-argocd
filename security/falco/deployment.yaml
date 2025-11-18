@@ -1,0 +1,264 @@
+# Falco Deployment for Runtime Security
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: falco
+  namespace: security
+  labels:
+    app: falco
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: falco
+  labels:
+    app: falco
+rules:
+  - apiGroups: [""]
+    resources:
+      - nodes
+      - namespaces
+      - pods
+      - events
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources:
+      - deployments
+      - daemonsets
+      - replicasets
+      - statefulsets
+    verbs: ["get", "list", "watch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: falco
+  labels:
+    app: falco
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: falco
+subjects:
+  - kind: ServiceAccount
+    name: falco
+    namespace: security
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: falco-config
+  namespace: security
+  labels:
+    app: falco
+data:
+  falco.yaml: |
+    # Falco configuration
+    rules_file:
+      - /etc/falco/falco_rules.yaml
+      - /etc/falco/falco_rules.local.yaml
+      - /etc/falco/k8s_audit_rules.yaml
+      - /etc/falco/rules.d
+
+    # Output configuration
+    json_output: true
+    json_include_output_property: true
+
+    # Logging
+    log_stderr: true
+    log_syslog: false
+    log_level: info
+
+    # Rate limiting
+    priority: debug
+    outputs_rate: 1
+    outputs_max_burst: 1000
+
+    # File output
+    file_output:
+      enabled: true
+      keep_alive: false
+      filename: /var/log/falco/events.log
+
+    # Stdout output
+    stdout_output:
+      enabled: true
+
+    # Program output
+    program_output:
+      enabled: false
+
+    # HTTP output
+    http_output:
+      enabled: false
+
+    # gRPC output
+    grpc:
+      enabled: false
+
+    # Webserver
+    webserver:
+      enabled: true
+      listen_port: 8765
+      k8s_healthz_endpoint: /healthz
+      ssl_enabled: false
+
+  k8s_audit_rules.yaml: |
+    # Kubernetes Audit Rules
+    - macro: ka_always_true
+      condition: (jevt.rawtime exists)
+
+    - macro: ka_never_true
+      condition: (jevt.rawtime=0)
+
+    # Detect suspicious kubectl commands
+    - rule: Suspicious kubectl Execution
+      desc: Detect suspicious kubectl commands
+      condition: >
+        ka_always_true and
+        ka.verb in (create,update,patch,delete) and
+        ka.target.resource in (pods,deployments,services,secrets)
+      output: Suspicious kubectl command (user=%ka.user.name verb=%ka.verb resource=%ka.target.resource)
+      priority: WARNING
+
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: falco
+  namespace: security
+  labels:
+    app: falco
+    role: security
+spec:
+  selector:
+    matchLabels:
+      app: falco
+  template:
+    metadata:
+      labels:
+        app: falco
+        role: security
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8765"
+    spec:
+      serviceAccountName: falco
+      hostNetwork: true
+      hostPID: true
+
+      # Tolerations to run on all nodes
+      tolerations:
+        - effect: NoSchedule
+          key: node-role.kubernetes.io/master
+        - effect: NoSchedule
+          key: node-role.kubernetes.io/control-plane
+
+      containers:
+        - name: falco
+          image: falcosecurity/falco-no-driver:0.36.2
+          imagePullPolicy: IfNotPresent
+
+          # Security context
+          securityContext:
+            privileged: false
+            capabilities:
+              add:
+                - SYS_PTRACE
+                - SYS_ADMIN
+              drop:
+                - ALL
+
+          args:
+            - /usr/bin/falco
+            - --cri
+            - /run/containerd/containerd.sock
+            - -K
+            - /var/run/secrets/kubernetes.io/serviceaccount/token
+            - -k
+            - https://$(KUBERNETES_SERVICE_HOST)
+            - -pk
+
+          env:
+            - name: FALCO_K8S_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: FALCO_BPF_PROBE
+              value: ""
+
+          # Resource limits
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+
+          # Liveness probe
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8765
+            initialDelaySeconds: 60
+            periodSeconds: 15
+            timeoutSeconds: 5
+
+          # Readiness probe
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8765
+            initialDelaySeconds: 30
+            periodSeconds: 15
+
+          # Volume mounts
+          volumeMounts:
+            - name: config
+              mountPath: /etc/falco
+            - name: rules
+              mountPath: /etc/falco/rules.d
+            - name: containerd-socket
+              mountPath: /run/containerd/containerd.sock
+            - name: logs
+              mountPath: /var/log/falco
+
+      # Volumes
+      volumes:
+        - name: config
+          configMap:
+            name: falco-config
+        - name: rules
+          configMap:
+            name: falco-rules
+        - name: containerd-socket
+          hostPath:
+            path: /run/containerd/containerd.sock
+            type: Socket
+        - name: logs
+          hostPath:
+            path: /var/log/falco
+            type: DirectoryOrCreate
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: falco
+  namespace: security
+  labels:
+    app: falco
+spec:
+  type: ClusterIP
+  ports:
+    - name: metrics
+      port: 8765
+      targetPort: 8765
+      protocol: TCP
+  selector:
+    app: falco

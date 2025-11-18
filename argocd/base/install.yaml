@@ -1,0 +1,25 @@
+# ArgoCD installation manifest
+# This is a reference to the official ArgoCD installation
+# For actual deployment, use the script which will fetch the latest stable version
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+  labels:
+    name: argocd
+    app.kubernetes.io/name: argocd
+    app.kubernetes.io/part-of: argocd
+
+---
+# NOTE: The complete ArgoCD installation manifest is quite large (10000+ lines)
+# For this repository, we recommend using the deployment script which will
+# fetch the latest stable version from:
+# https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+#
+# To install ArgoCD, run:
+#   kubectl create namespace argocd
+#   kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+#
+# Or use the provided script:
+#   ./scripts/deploy-argocd.sh

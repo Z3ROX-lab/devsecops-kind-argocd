@@ -1,0 +1,170 @@
+# Falco Custom Rules
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: falco-rules
+  namespace: security
+  labels:
+    app: falco
+data:
+  custom-rules.yaml: |
+    # Custom Falco Rules for DevSecOps
+
+    # Macros
+    - macro: container
+      condition: container.id != host
+
+    - macro: spawned_process
+      condition: evt.type in (execve, execveat) and evt.dir=<
+
+    - macro: sensitive_mount
+      condition: >
+        (container.mount.dest[/proc*] != "N/A" or
+         container.mount.dest[/var/run/docker.sock] != "N/A" or
+         container.mount.dest[/var/run/crio/crio.sock] != "N/A" or
+         container.mount.dest[/run/containerd/containerd.sock] != "N/A")
+
+    # Rules
+
+    # Rule: Detect privilege escalation
+    - rule: Privilege Escalation Detected
+      desc: Detect attempts to escalate privileges
+      condition: >
+        spawned_process and container and
+        (proc.name in (sudo, su, doas) or
+         proc.cmdline contains "chmod +s")
+      output: >
+        Privilege escalation attempt detected
+        (user=%user.name command=%proc.cmdline container=%container.name
+         image=%container.image.repository)
+      priority: CRITICAL
+      tags: [container, privilege_escalation]
+
+    # Rule: Detect unauthorized file access
+    - rule: Sensitive File Access
+      desc: Detect access to sensitive files
+      condition: >
+        evt.type in (open, openat, openat2) and
+        evt.is_open_write=true and
+        fd.name in (/etc/passwd, /etc/shadow, /etc/sudoers) and
+        container
+      output: >
+        Sensitive file accessed
+        (user=%user.name file=%fd.name command=%proc.cmdline
+         container=%container.name)
+      priority: WARNING
+      tags: [filesystem, sensitive_data]
+
+    # Rule: Detect reverse shell
+    - rule: Reverse Shell Detected
+      desc: Detect reverse shell connections
+      condition: >
+        spawned_process and container and
+        ((proc.name in (nc, ncat, netcat, socat) and
+          (proc.cmdline contains "-e" or proc.cmdline contains "-c")) or
+         (proc.name = bash and
+          proc.cmdline contains "exec" and
+          proc.cmdline contains "/dev/tcp/"))
+      output: >
+        Reverse shell detected
+        (user=%user.name command=%proc.cmdline container=%container.name
+         image=%container.image.repository)
+      priority: CRITICAL
+      tags: [network, shell]
+
+    # Rule: Detect package manager execution
+    - rule: Package Manager Execution in Container
+      desc: Detect package manager execution which might indicate malicious activity
+      condition: >
+        spawned_process and container and
+        proc.name in (apt, apt-get, yum, dnf, apk, pip, npm, gem)
+      output: >
+        Package manager executed in container
+        (user=%user.name command=%proc.cmdline container=%container.name
+         image=%container.image.repository)
+      priority: WARNING
+      tags: [container, software]
+
+    # Rule: Detect crypto mining
+    - rule: Crypto Mining Detected
+      desc: Detect cryptocurrency mining activities
+      condition: >
+        spawned_process and container and
+        proc.name in (xmrig, minerd, cpuminer, ethminer, ccminer)
+      output: >
+        Cryptocurrency mining detected
+        (user=%user.name command=%proc.cmdline container=%container.name
+         image=%container.image.repository)
+      priority: CRITICAL
+      tags: [malware, cryptomining]
+
+    # Rule: Detect container escape attempts
+    - rule: Container Escape Attempt
+      desc: Detect attempts to escape from container
+      condition: >
+        spawned_process and container and
+        (proc.cmdline contains "docker" or
+         proc.cmdline contains "kubectl" or
+         proc.cmdline contains "crictl" or
+         sensitive_mount)
+      output: >
+        Container escape attempt detected
+        (user=%user.name command=%proc.cmdline container=%container.name)
+      priority: CRITICAL
+      tags: [container, escape]
+
+    # Rule: Detect suspicious network activity
+    - rule: Suspicious Network Connection
+      desc: Detect connections to suspicious ports
+      condition: >
+        evt.type in (connect, accept) and
+        container and
+        fd.sport in (4444, 5555, 6666, 7777, 8888, 31337)
+      output: >
+        Suspicious network connection
+        (user=%user.name port=%fd.sport container=%container.name
+         image=%container.image.repository)
+      priority: WARNING
+      tags: [network, suspicious]
+
+    # Rule: Detect modification of binaries
+    - rule: Binary Modification
+      desc: Detect modification of system binaries
+      condition: >
+        evt.type in (open, openat, openat2) and
+        evt.is_open_write=true and container and
+        fd.directory in (/bin, /sbin, /usr/bin, /usr/sbin)
+      output: >
+        System binary modified
+        (user=%user.name file=%fd.name container=%container.name)
+      priority: CRITICAL
+      tags: [filesystem, persistence]
+
+    # Rule: Detect secret access
+    - rule: Kubernetes Secret Access
+      desc: Detect unauthorized access to Kubernetes secrets
+      condition: >
+        evt.type in (open, openat, openat2) and
+        fd.name pmatch (/var/run/secrets/kubernetes.io/*) and
+        container
+      output: >
+        Kubernetes secret accessed
+        (user=%user.name file=%fd.name container=%container.name
+         image=%container.image.repository)
+      priority: WARNING
+      tags: [kubernetes, secrets]
+
+    # Rule: Detect shell spawned in container
+    - rule: Shell Spawned in Container
+      desc: Detect interactive shell spawned in container
+      condition: >
+        spawned_process and container and
+        proc.name in (bash, sh, zsh, fish, csh, tcsh, ksh) and
+        proc.tty != 0
+      output: >
+        Shell spawned in container
+        (user=%user.name shell=%proc.name container=%container.name
+         image=%container.image.repository)
+      priority: NOTICE
+      tags: [shell, container]

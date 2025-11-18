@@ -1,0 +1,13 @@
+# ConfigMap patch for Staging environment
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+data:
+  # Staging specific settings
+  url: https://argocd-staging.local
+
+  # Manual sync for staging (require approval)
+  timeout.reconciliation: 120s

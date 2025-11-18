@@ -1,0 +1,34 @@
+# Kustomization for Production environment
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: argocd
+
+resources:
+  - ../../base/install.yaml
+  - ../../base/rbac.yaml
+
+# Common labels for all resources
+commonLabels:
+  environment: production
+  managed-by: kustomize
+  criticality: high
+
+# Patches for production environment
+patchesStrategicMerge:
+  - configmap-patch.yaml
+
+# Images (use specific stable versions for production)
+images:
+  - name: quay.io/argoproj/argocd
+    newTag: v2.9.3
+
+# Replicas for high availability
+replicas:
+  - name: argocd-server
+    count: 3
+  - name: argocd-repo-server
+    count: 2
+  - name: argocd-application-controller
+    count: 2

@@ -1,0 +1,63 @@
+# Trivy Configuration
+# Configuration for Trivy vulnerability scanner
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trivy-config
+  namespace: security
+  labels:
+    app: trivy
+    component: scanner
+data:
+  # Trivy configuration file
+  trivy.yaml: |
+    # Scanner settings
+    severity:
+      - UNKNOWN
+      - LOW
+      - MEDIUM
+      - HIGH
+      - CRITICAL
+
+    # Vulnerability database
+    db:
+      repository: ghcr.io/aquasecurity/trivy-db
+      skip-update: false
+
+    # Output format
+    format: json
+
+    # Security checks
+    security-checks:
+      - vuln
+      - config
+      - secret
+
+    # Ignore unfixed vulnerabilities
+    ignore-unfixed: false
+
+    # Exit code on vulnerabilities
+    exit-code: 0
+
+    # Timeout
+    timeout: 5m
+
+    # Cache settings
+    cache:
+      backend: fs
+      ttl: 6h
+
+    # Report settings
+    report:
+      format: json
+      output: /reports
+
+  # Severity thresholds
+  severity-threshold: MEDIUM
+
+  # Scan targets
+  scan-targets: |
+    nginx:latest
+    postgres:15-alpine
+    node:18-alpine

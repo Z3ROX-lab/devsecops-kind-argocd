@@ -1,0 +1,218 @@
+# GitHub Actions Workflow - Deploy
+name: Deploy to Kubernetes
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy to'
+        required: true
+        default: 'dev'
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # Deploy to development
+  deploy-dev:
+    name: Deploy to Development
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'dev')
+    environment:
+      name: development
+      url: https://demo-dev.local
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Setup KIND cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: devsecops-dev
+          config: kind/cluster-config.yaml
+
+      - name: Deploy ingress controller
+        run: |
+          kubectl apply -f kind/ingress-config.yaml
+          kubectl wait --namespace ingress-nginx \
+            --for=condition=ready pod \
+            --selector=app.kubernetes.io/component=controller \
+            --timeout=300s
+
+      - name: Deploy ArgoCD
+        run: |
+          kubectl create namespace argocd || true
+          kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+          kubectl wait --namespace argocd \
+            --for=condition=ready pod \
+            --selector=app.kubernetes.io/name=argocd-server \
+            --timeout=300s
+
+      - name: Configure ArgoCD
+        run: |
+          kubectl apply -f argocd/base/rbac.yaml
+          kubectl apply -k argocd/overlays/dev/
+
+      - name: Deploy demo applications
+        run: |
+          kubectl create namespace demo || true
+          kubectl apply -f apps/demo-frontend/
+          kubectl apply -f apps/demo-backend/
+          kubectl apply -f apps/demo-database/
+
+      - name: Deploy security tools
+        run: |
+          kubectl create namespace security || true
+          kubectl apply -f security/trivy/
+          kubectl apply -f security/falco/
+          kubectl apply -f security/opa/
+
+      - name: Wait for deployments
+        run: |
+          kubectl wait --for=condition=available --timeout=300s deployment --all -n demo
+          kubectl wait --for=condition=available --timeout=300s deployment --all -n argocd
+
+      - name: Get ArgoCD password
+        run: |
+          kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d
+          echo ""
+
+      - name: Run smoke tests
+        run: |
+          kubectl get pods --all-namespaces
+          kubectl get svc --all-namespaces
+
+  # Deploy to staging
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
+    environment:
+      name: staging
+      url: https://demo-staging.local
+    needs: []
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Configure kubectl for staging
+        run: |
+          # Configure kubectl to connect to staging cluster
+          # Add your staging cluster configuration here
+          echo "Configuring kubectl for staging..."
+
+      - name: Deploy with ArgoCD
+        run: |
+          # Deploy using ArgoCD GitOps
+          kubectl apply -k argocd/overlays/staging/
+          echo "Deployment triggered via ArgoCD"
+
+      - name: Wait for sync
+        run: |
+          # Wait for ArgoCD to sync
+          sleep 60
+
+      - name: Verify deployment
+        run: |
+          kubectl get applications -n argocd
+          kubectl get pods -n demo
+
+  # Deploy to production
+  deploy-prod:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'prod')
+    environment:
+      name: production
+      url: https://demo.local
+    needs: []
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Configure kubectl for production
+        run: |
+          # Configure kubectl to connect to production cluster
+          # Add your production cluster configuration here
+          echo "Configuring kubectl for production..."
+
+      - name: Create backup before deployment
+        run: |
+          # Create backup of current state
+          echo "Creating backup..."
+
+      - name: Deploy with ArgoCD
+        run: |
+          # Deploy using ArgoCD GitOps
+          kubectl apply -k argocd/overlays/prod/
+          echo "Deployment triggered via ArgoCD"
+
+      - name: Wait for sync
+        run: |
+          # Wait for ArgoCD to sync
+          sleep 120
+
+      - name: Verify deployment
+        run: |
+          kubectl get applications -n argocd
+          kubectl get pods -n demo
+          kubectl get svc -n demo
+
+      - name: Run health checks
+        run: |
+          # Run production health checks
+          echo "Running health checks..."
+
+      - name: Notify deployment
+        if: success()
+        run: |
+          echo "Production deployment successful!"
+          # Add notification logic here (Slack, email, etc.)
+
+  # Rollback job
+  rollback:
+    name: Rollback Deployment
+    runs-on: ubuntu-latest
+    if: failure()
+    needs: [deploy-dev, deploy-staging, deploy-prod]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Rollback deployment
+        run: |
+          # Rollback to previous version
+          kubectl rollout undo deployment --all -n demo
+          echo "Rollback completed"
+
+      - name: Notify rollback
+        run: |
+          echo "Deployment rolled back due to failure"
+          # Add notification logic here

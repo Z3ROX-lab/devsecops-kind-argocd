@@ -1,0 +1,40 @@
+# Database Service
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: database
+  namespace: demo
+  labels:
+    app: database
+    tier: data
+spec:
+  type: ClusterIP
+  clusterIP: None  # Headless service for StatefulSet
+  ports:
+    - name: postgresql
+      port: 5432
+      targetPort: postgresql
+      protocol: TCP
+  selector:
+    app: database
+
+---
+# Regular service for external access (if needed)
+apiVersion: v1
+kind: Service
+metadata:
+  name: database-lb
+  namespace: demo
+  labels:
+    app: database
+    tier: data
+spec:
+  type: ClusterIP
+  ports:
+    - name: postgresql
+      port: 5432
+      targetPort: postgresql
+      protocol: TCP
+  selector:
+    app: database

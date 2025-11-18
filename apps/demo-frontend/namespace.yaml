@@ -1,0 +1,10 @@
+# Namespace for demo applications
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo
+  labels:
+    name: demo
+    environment: development
+    managed-by: argocd

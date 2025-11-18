@@ -1,0 +1,52 @@
+# All Namespaces
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo
+  labels:
+    name: demo
+    environment: development
+    managed-by: kubectl
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: security
+  labels:
+    name: security
+    environment: production
+    managed-by: kubectl
+    pod-security.kubernetes.io/enforce: restricted
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    name: monitoring
+    environment: production
+    managed-by: kubectl
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: microservices
+  labels:
+    name: microservices
+    environment: development
+    managed-by: kubectl
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vulnerable-app
+  labels:
+    name: vulnerable-app
+    environment: isolated
+    managed-by: kubectl
+    security-level: vulnerable

@@ -1,0 +1,170 @@
+# Trivy CronJob for automated scanning
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: security
+  labels:
+    name: security
+    pod-security.kubernetes.io/enforce: restricted
+
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: trivy-scanner
+  namespace: security
+  labels:
+    app: trivy
+    component: scanner
+spec:
+  # Run every day at 2 AM
+  schedule: "0 2 * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: trivy
+            component: scanner
+        spec:
+          # Security context
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+
+          restartPolicy: OnFailure
+
+          containers:
+            - name: trivy
+              image: aquasec/trivy:0.48.0
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  echo "Starting Trivy scan..."
+
+                  # Update vulnerability database
+                  trivy image --download-db-only
+
+                  # Scan all images in the cluster
+                  kubectl get pods --all-namespaces -o jsonpath='{range .items[*]}{.spec.containers[*].image}{"\n"}{end}' | sort -u | while read image; do
+                    echo "Scanning $image..."
+                    trivy image --severity HIGH,CRITICAL --format json --output /reports/$(echo $image | tr '/:' '_').json $image || true
+                  done
+
+                  echo "Scan completed!"
+
+              # Security context
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 1000
+                capabilities:
+                  drop:
+                    - ALL
+
+              # Resource limits
+              resources:
+                requests:
+                  cpu: 500m
+                  memory: 512Mi
+                limits:
+                  cpu: 2000m
+                  memory: 2Gi
+
+              # Volume mounts
+              volumeMounts:
+                - name: config
+                  mountPath: /etc/trivy
+                  readOnly: true
+                - name: cache
+                  mountPath: /root/.cache/trivy
+                - name: reports
+                  mountPath: /reports
+                - name: tmp
+                  mountPath: /tmp
+
+          # Volumes
+          volumes:
+            - name: config
+              configMap:
+                name: trivy-config
+            - name: cache
+              emptyDir: {}
+            - name: reports
+              persistentVolumeClaim:
+                claimName: trivy-reports
+            - name: tmp
+              emptyDir: {}
+
+          # Service account
+          serviceAccountName: trivy-scanner
+
+---
+# Service Account for Trivy
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: trivy-scanner
+  namespace: security
+  labels:
+    app: trivy
+
+---
+# ClusterRole for Trivy
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: trivy-scanner
+  labels:
+    app: trivy
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "namespaces"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets"]
+    verbs: ["get", "list"]
+
+---
+# ClusterRoleBinding for Trivy
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: trivy-scanner
+  labels:
+    app: trivy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: trivy-scanner
+subjects:
+  - kind: ServiceAccount
+    name: trivy-scanner
+    namespace: security
+
+---
+# PVC for Trivy reports
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: trivy-reports
+  namespace: security
+  labels:
+    app: trivy
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

@@ -1,0 +1,29 @@
+# ConfigMap patch for Production environment
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+data:
+  # Production specific settings
+  url: https://argocd-prod.local
+
+  # Longer timeout for production stability
+  timeout.reconciliation: 300s
+
+  # Strict sync policy
+  application.instanceLabelKey: argocd.argoproj.io/instance
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cmd-params-cm
+  namespace: argocd
+data:
+  # Production optimizations
+  controller.status.processors: "50"
+  controller.operation.processors: "25"
+  controller.self.heal.timeout.seconds: "10"
+  reposerver.parallelism.limit: "20"
